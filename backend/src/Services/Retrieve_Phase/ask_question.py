@@ -2,7 +2,7 @@ import json
 import os
 
 from langchain.chat_models import init_chat_model
-from langchain_core.messages import HumanMessage, ToolMessage
+from langchain_core.messages import HumanMessage
 from src.config.prompt import get_prompt
 from src.Services.Retrieve_Phase.similarities_search import retrieve_chunks
 from src.Services.Ticket_Phase.ticket_tools import build_ticket_tools
@@ -30,27 +30,23 @@ async def llm_response(query: str, user_id: str, role: str):
 
     tools = build_ticket_tools(user_id, role)
     tools_by_name = {tool.name: tool for tool in tools}
-    messages = [HumanMessage(content=get_prompt(query, context, role))]
     llm_with_tools = llm.bind_tools(tools)
+    response = llm_with_tools.invoke([HumanMessage(content=get_prompt(query, context, role))])
 
-    for _ in range(3):
-        response = llm_with_tools.invoke(messages)
-        messages.append(response)
-        if not response.tool_calls:
-            return {"answer": str(response.content)}
+    if not response.tool_calls:
+        return {"answer": str(response.content)}
 
-        for tool_call in response.tool_calls:
-            tool = tools_by_name.get(tool_call["name"])
-            if tool is None:
-                result = json.dumps({"error": "This tool is not available for your role."})
-            else:
-                try:
-                    result = tool.invoke(tool_call["args"])
-                except (ValueError, RuntimeError) as error:
-                    result = json.dumps({"error": str(error)})
+    tool_results = []
+    for tool_call in response.tool_calls:
+        tool = tools_by_name.get(tool_call["name"])
+        if tool is None:
+            result = {"error": "This tool is not available for your role."}
+        else:
+            try:
+                result = json.loads(tool.invoke(tool_call["args"]))
+            except (ValueError, RuntimeError) as error:
+                result = {"error": str(error)}
+        tool_results.append(result)
 
-            messages.append(ToolMessage(content=result, tool_call_id=tool_call["id"]))
-
-    response = llm.invoke(messages)
-    return {"answer": str(response.content)}
+    return {"answer": json.dumps(tool_results)}
 

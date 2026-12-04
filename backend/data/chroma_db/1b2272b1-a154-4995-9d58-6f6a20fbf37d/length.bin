@@ -1,1 +1,5 @@
-invalid type: string "1. Ask which approved MFA method is configured. Never ask for the code.\n2. Check identity service health and how many users are affected.\n3. Check the device network connection and notification settings.\n4. An unexpected MFA prompt that the user did not initiate is a possible incident. Route to Security.\nanuary 2026.\nAll rules and runbooks in this file are fictional and 
+1. Ask which approved MFA method is configured. Never ask for the code.
+2. Check identity service health and how many users are affected.
+3. Check the device network connection and notification settings.
+4. An unexpected MFA prompt that the user did not initiate is a possible incident. Route to Security.
+5. Factor reset or account recovery is done only through the authorised human workflow.ollecti
