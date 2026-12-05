@@ -1,6 +1,8 @@
 """Streamlit client for the Enterprise IT Helpdesk FastAPI service."""
 
 import ast
+from datetime import datetime
+from html import escape
 import json
 
 import requests
@@ -41,16 +43,98 @@ def clean_model_answer(answer: object) -> object:
     return answer
 
 
-def display_answer(answer: object) -> None:
-    """Render tool JSON nicely, while preserving regular assistant text."""
-    answer = clean_model_answer(answer)
+def parse_json_answer(answer: object) -> object | None:
+    """Return a JSON payload when an answer contains only JSON."""
     if not isinstance(answer, str):
-        st.json(answer)
-        return
+        return answer
     try:
-        st.json(json.loads(answer))
+        return json.loads(answer)
     except (TypeError, json.JSONDecodeError):
-        st.markdown(answer)
+        return None
+
+
+def is_ticket(value: object) -> bool:
+    """Identify the ticket objects returned by the ticket tools."""
+    return isinstance(value, dict) and {"id", "subject", "description", "status"}.issubset(value)
+
+
+def format_ticket_time(value: object) -> str:
+    """Make ISO timestamps compact and readable."""
+    if not isinstance(value, str) or not value:
+        return "Not available"
+    try:
+        timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return timestamp.strftime("%d %b %Y, %I:%M %p UTC")
+    except ValueError:
+        return value
+
+
+def render_ticket(ticket: dict) -> None:
+    """Display one ticket as a readable support card."""
+    ticket_id = escape(str(ticket.get("id", "-")))
+    subject = str(ticket.get("subject", "Untitled ticket"))
+    status = str(ticket.get("status", "unknown"))
+    status_label = escape(status.replace("_", " ").title())
+
+    with st.container(border=True):
+        title, status_column = st.columns([4, 1])
+        with title:
+            st.subheader(f"Ticket #{ticket_id} - {subject}")
+        with status_column:
+            st.markdown(
+                f'<div class="ticket-status status-{escape(status.lower())}">{status_label}</div>',
+                unsafe_allow_html=True,
+            )
+
+        st.markdown("**Description**")
+        st.write(str(ticket.get("description", "No description provided.")))
+
+        created, updated, requester = st.columns(3)
+        created.caption(f"Created\n{format_ticket_time(ticket.get('created_at'))}")
+        updated.caption(f"Last updated\n{format_ticket_time(ticket.get('updated_at'))}")
+        requester.caption(f"Requester\n{ticket.get('user_id', 'Not available')}")
+
+
+def render_ticket_result(payload: object) -> bool:
+    """Render known ticket-tool responses and report whether one was handled."""
+    # The backend wraps every tool result in a list. A list-tickets result is
+    # therefore a list containing the ticket list.
+    if (
+        isinstance(payload, list)
+        and len(payload) == 1
+        and isinstance(payload[0], list)
+        and (not payload[0] or all(is_ticket(ticket) for ticket in payload[0]))
+    ):
+        payload = payload[0]
+
+    if is_ticket(payload):
+        st.markdown("#### Ticket created / updated")
+        render_ticket(payload)
+        return True
+
+    if isinstance(payload, list) and (not payload or all(is_ticket(ticket) for ticket in payload)):
+        st.markdown("#### Support tickets")
+        if not payload:
+            st.info("No tickets found.")
+            return True
+        st.caption(f"{len(payload)} ticket{'s' if len(payload) != 1 else ''} found")
+        for ticket in payload:
+            render_ticket(ticket)
+        return True
+
+    return False
+
+
+def display_answer(answer: object) -> None:
+    """Render ticket results as cards, while preserving regular assistant text."""
+    answer = clean_model_answer(answer)
+    payload = parse_json_answer(answer)
+    if render_ticket_result(payload):
+        return
+    if payload is not None:
+        st.json(payload)
+    else:
+        st.markdown(str(answer))
 
 
 st.set_page_config(
@@ -85,6 +169,16 @@ st.markdown(
       [data-testid="stChatInput"] { background: #151515; border: 1px solid #424242; }
       [data-testid="stChatInput"] textarea { color: #ffffff !important; }
       [data-testid="stCodeBlock"] { border: 1px solid #303030; }
+      [data-testid="stVerticalBlockBorderWrapper"] {
+        background: #101010; border-color: #323232; border-radius: 14px;
+      }
+      .ticket-status { margin-top: .35rem; text-align: center; padding: .35rem .45rem;
+        border-radius: 999px; font-size: .75rem; font-weight: 750; text-transform: uppercase;
+        letter-spacing: .04em; background: #e6e6e6; color: #080808; }
+      .status-new { background: #cfe8ff; color: #072846; }
+      .status-in_progress { background: #ffe6a3; color: #513900; }
+      .status-pending_user { background: #e7d9ff; color: #35146a; }
+      .status-resolved, .status-closed { background: #c9f5d6; color: #06391a; }
       hr { border-color: #303030; }
     </style>
     """,
