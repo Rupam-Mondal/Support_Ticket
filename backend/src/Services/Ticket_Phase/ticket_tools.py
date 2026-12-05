@@ -6,8 +6,6 @@ from src.Services.Ticket_Phase import ticket_service
 
 
 def build_ticket_tools(user_id: str, role: str):
-    """Expose only the ticket operations permitted for the request role."""
-
     @tool
     def create_ticket(subject: str, description: str) -> str:
         """Create a support ticket for the current user."""

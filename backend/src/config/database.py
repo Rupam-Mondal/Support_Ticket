@@ -5,7 +5,6 @@ DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "tickets.db"
 
 
 def get_connection() -> sqlite3.Connection:
-    """Open the local ticket database and ensure its one table exists."""
     connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
     connection.execute(
