@@ -1,5 +1,1 @@
-1. Ask which approved MFA method is configured. Never ask for the code.
-2. Check identity service health and how many users are affected.
-3. Check the device network connection and notification settings.
-4. An unexpected MFA prompt that the user did not initiate is a possible incident. Route to Security.
-5. Factor reset or account recovery is done only through the authorised human workflow.ollecti
+{"source":"data/helpdesk_knowledge_base.md","chroma:document":"- Tickets and attachments are confidential.\n- Internal notes and employee-visible comments are kept separate.\n- Store only useful, confirmed preferences and ticket facts, with provenance and expiry.\n- Never store credentials, secrets or speculative diagnoses.\n- DNS and connectivity checks may run only against admin-allowlisted host
